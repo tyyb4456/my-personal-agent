@@ -42,6 +42,8 @@ example
 /ios
 /android
 
+expo-env.d.ts
+
 
 # ---
 
@@ -94,3 +96,10 @@ target/
 .docker/
 docker-compose.override.yml
 
+
+# ---
+
+.agents
+.claude
+
+.vscode
