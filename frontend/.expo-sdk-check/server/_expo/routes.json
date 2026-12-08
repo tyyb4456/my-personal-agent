@@ -1,0 +1,92 @@
+{
+  "apiRoutes": [],
+  "htmlRoutes": [
+    {
+      "file": "./index.tsx",
+      "page": "/index",
+      "namedRegex": "^/(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-8a9c076ba51eaec3f12c8b48be02af15.js",
+          "/_expo/static/js/web/index-8b8ff85ec3dbb791c4d5b81e396159d1.js"
+        ]
+      }
+    },
+    {
+      "file": "./explore.tsx",
+      "page": "/explore",
+      "namedRegex": "^/explore(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-8a9c076ba51eaec3f12c8b48be02af15.js",
+          "/_expo/static/js/web/explore-831ce2a916fb1b63c35ab0ee1035abad.js"
+        ]
+      }
+    },
+    {
+      "file": "expo-router/build/views/Sitemap.js",
+      "page": "/_sitemap",
+      "namedRegex": "^/_sitemap(?:/)?$",
+      "routeKeys": {},
+      "generated": true,
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-8a9c076ba51eaec3f12c8b48be02af15.js"
+        ]
+      }
+    },
+    {
+      "file": "./sdk-check.tsx",
+      "page": "/sdk-check",
+      "namedRegex": "^/sdk\\-check(?:/)?$",
+      "routeKeys": {},
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/_layout-8a9c076ba51eaec3f12c8b48be02af15.js",
+          "/_expo/static/js/web/sdk-check-ce77c27ae3375e8e759129cc72b69fd7.js"
+        ]
+      }
+    }
+  ],
+  "notFoundRoutes": [
+    {
+      "file": "expo-router/build/views/Unmatched.js",
+      "page": "/+not-found",
+      "namedRegex": "^(?:/(?<notfound>.+?))?(?:/)?$",
+      "routeKeys": {
+        "notfound": "not-found"
+      },
+      "generated": true
+    }
+  ],
+  "redirects": [],
+  "rewrites": [],
+  "assets": {
+    "css": [
+      {
+        "type": "css",
+        "href": "/_expo/static/css/animated-icon.module-eec65aa47fc61787231f45ae14d688f6.css"
+      },
+      {
+        "type": "css",
+        "href": "/_expo/static/css/global-87fd0564cfa78f37afcb8d7603e15d75.css"
+      }
+    ],
+    "js": [
+      "/_expo/static/js/web/__expo-metro-runtime-58e8f654586b3f72ac39054d221562bd.js",
+      "/_expo/static/js/web/__common-fb491fed81854049f59ecf45ea1b159a.js",
+      "/_expo/static/js/web/entry-a3c9e5b8c60eb0500947ebde1953fdca.js"
+    ],
+    "favicon": "/favicon.ico"
+  },
+  "rendering": {
+    "mode": "ssr",
+    "file": "_expo/server/render.js"
+  }
+}
