@@ -1,3 +1,5 @@
+import { useStream } from '@langchain/react';
+import { HumanMessage, type BaseMessage } from '@langchain/core/messages';
 import { useCallback, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -21,9 +23,12 @@ import { ToolActivity } from './tool-activity';
 import { TypingIndicator } from './typing-indicator';
 
 import { Spacing } from '@/constants/theme';
-import { useChat } from '@/hooks/use-chat';
 import { useTheme } from '@/hooks/use-theme';
-import { AGENT_API_URL, AGENT_DISPLAY_NAME } from '@/lib/agent';
+import { AGENT_API_KEY, AGENT_API_URL, AGENT_DISPLAY_NAME, ASSISTANT_ID } from '@/lib/agent';
+
+type ChatState = {
+  messages: BaseMessage[];
+};
 
 type ChatSessionProps = {
   onNewChat: () => void;
@@ -38,33 +43,38 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
   const inputRef = useRef<TextInputInstance>(null);
   const atBottom = useRef(true);
 
-  const {
-    messages,
-    toolCalls,
-    isLoading,
-    error,
-    send: sendChat,
-    stop,
-    reset,
-  } = useChat();
+  const stream = useStream<ChatState>({
+    apiUrl: AGENT_API_URL,
+    assistantId: ASSISTANT_ID,
+    apiKey: AGENT_API_KEY,
+  });
 
-  const visibleMessages = messages.filter(
-    (message) => message.role === 'user' || message.text.trim().length > 0
+  const messages = stream.messages.filter(
+    (message) =>
+      message.type === 'human' || (message.type === 'ai' && message.text.trim().length > 0)
   );
 
-  const lastMessage = visibleMessages[visibleMessages.length - 1];
-  const showTyping = isLoading && (!lastMessage || lastMessage.role === 'user');
-  const errorText = error;
+  const lastMessage = messages[messages.length - 1];
+  const showTyping = stream.isLoading && (!lastMessage || lastMessage.type === 'human');
+  const errorText = stream.error
+    ? stream.error instanceof Error
+      ? stream.error.message
+      : String(stream.error)
+    : null;
 
-  const handleSend = useCallback(async () => {
+  const send = useCallback(async () => {
     const text = input.trim();
-    if (!text || isLoading) return;
+    if (!text || stream.isLoading) return;
 
     setInput('');
     atBottom.current = true;
 
-    await sendChat(text);
-  }, [input, isLoading, sendChat]);
+    try {
+      await stream.submit({ messages: [new HumanMessage(text)] });
+    } catch {
+      // Failures are surfaced through `stream.error`.
+    }
+  }, [input, stream]);
 
   const handleSuggestion = useCallback((text: string) => {
     setInput(text);
@@ -72,10 +82,9 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
   }, []);
 
   const handleNewChat = useCallback(() => {
-    stop();
-    reset();
+    void stream.stop().catch(() => {});
     onNewChat();
-  }, [stop, reset, onNewChat]);
+  }, [stream, onNewChat]);
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
@@ -89,15 +98,16 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
     }
   }, []);
 
-  const isStreamingResponse = isLoading && lastMessage?.role === 'assistant';
+  const isStreamingResponse =
+    stream.isLoading && lastMessage?.type === 'ai' ? true : false;
 
   const status = errorText
     ? { label: 'Offline', color: '#E5484D' }
-    : isLoading
+    : stream.isLoading
       ? { label: 'Working', color: '#F5A623' }
       : { label: 'Online', color: '#30A46C' };
 
-  const isEmpty = messages.length === 0 && !isLoading && !errorText;
+  const isEmpty = messages.length === 0 && !stream.isLoading && !errorText;
 
   return (
     <KeyboardAvoidingView
@@ -160,16 +170,16 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.scrollContent}>
             <View style={styles.column}>
-              {visibleMessages.map((message, index) => (
+              {messages.map((message, index) => (
                 <MessageBubble
-                  key={message.id}
-                  role={message.role}
+                  key={message.id ?? `message-${index}`}
+                  role={message.type === 'human' ? 'user' : 'assistant'}
                   text={message.text}
-                  streaming={isStreamingResponse && index === visibleMessages.length - 1}
+                  streaming={isStreamingResponse && index === messages.length - 1}
                 />
               ))}
 
-              <ToolActivity calls={toolCalls} />
+              <ToolActivity calls={stream.toolCalls} />
 
               {showTyping ? <TypingIndicator /> : null}
 
@@ -191,9 +201,9 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
         <ChatInput
           value={input}
           onChangeText={setInput}
-          onSend={handleSend}
-          onStop={stop}
-          isStreaming={isLoading}
+          onSend={send}
+          onStop={() => void stream.stop().catch(() => {})}
+          isStreaming={stream.isLoading}
           inputRef={inputRef}
         />
       </View>
