@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
+import { AssistantAvatar, AVATAR_GAP } from './assistant-avatar';
 import { MessageText } from './message-text';
 
-import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ChatRole = 'user' | 'assistant';
@@ -16,79 +17,67 @@ type MessageBubbleProps = {
 export function MessageBubble({ role, text, streaming }: MessageBubbleProps) {
   const theme = useTheme();
   const isUser = role === 'user';
+  const [progress] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [progress]);
+
+  const animatedStyle = {
+    opacity: progress,
+    transform: [
+      {
+        translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }),
+      },
+    ],
+  };
 
   return (
-    <View style={[styles.row, isUser ? styles.rowUser : styles.rowAssistant]}>
-      {!isUser ? <AssistantAvatar /> : null}
-
-      <View
-        style={[
-          styles.bubble,
-          isUser
-            ? { backgroundColor: theme.accent, borderBottomRightRadius: Spacing.one }
-            : {
-                backgroundColor: theme.assistantBubble,
-                borderColor: theme.border,
-                borderWidth: StyleSheet.hairlineWidth,
-                borderBottomLeftRadius: Spacing.one,
-              },
-        ]}>
-        <MessageText text={text} color={isUser ? theme.accentText : theme.text} />
-        {streaming ? <StreamingCaret color={isUser ? theme.accentText : theme.accent} /> : null}
-      </View>
-    </View>
+    <Animated.View
+      style={[styles.row, isUser ? styles.rowUser : styles.rowAssistant, animatedStyle]}>
+      {isUser ? (
+        <View style={[styles.userBubble, { backgroundColor: theme.userBubble }]}>
+          <MessageText text={text} color={theme.userBubbleText} />
+        </View>
+      ) : (
+        <>
+          <AssistantAvatar />
+          <View style={styles.assistantContent}>
+            <MessageText text={text} color={theme.text} streaming={streaming} />
+          </View>
+        </>
+      )}
+    </Animated.View>
   );
-}
-
-function AssistantAvatar() {
-  const theme = useTheme();
-  return (
-    <View style={[styles.avatar, { backgroundColor: theme.accent }]}>
-      <Text style={[styles.avatarGlyph, { color: theme.accentText }]}>✦</Text>
-    </View>
-  );
-}
-
-function StreamingCaret({ color }: { color: string }) {
-  return <View style={[styles.caret, { backgroundColor: color }]} />;
 }
 
 const styles = StyleSheet.create({
   row: {
     width: '100%',
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.two,
+    gap: AVATAR_GAP,
   },
   rowUser: {
     justifyContent: 'flex-end',
   },
   rowAssistant: {
     justifyContent: 'flex-start',
+    alignItems: 'flex-start',
   },
-  bubble: {
-    maxWidth: '86%',
-    borderRadius: Spacing.four,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + 2,
+  userBubble: {
+    maxWidth: '82%',
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
   },
-  avatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.one,
-  },
-  avatarGlyph: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  caret: {
-    marginTop: Spacing.one,
-    width: 8,
-    height: 16,
-    borderRadius: 2,
-    opacity: 0.7,
+  assistantContent: {
+    flex: 1,
+    paddingTop: 2,
   },
 });

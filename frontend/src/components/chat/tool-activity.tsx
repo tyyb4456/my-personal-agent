@@ -1,5 +1,7 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { AVATAR_GAP, AVATAR_SIZE } from './assistant-avatar';
+
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -39,9 +41,9 @@ export function ToolActivity({ calls }: ToolActivityProps) {
           key={`${call.name}-${index}`}
           style={[
             styles.chip,
-            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+            { backgroundColor: theme.surface, borderColor: theme.border },
           ]}>
-          <ActivityIndicator size="small" color={theme.accent} />
+          <ActivityIndicator size={12} color={theme.accent} />
           <Text style={[styles.label, { color: theme.textSecondary }]}>{humanize(call.name)}</Text>
         </View>
       ))}
@@ -54,7 +56,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
-    paddingLeft: 36,
+    paddingLeft: AVATAR_SIZE + AVATAR_GAP,
   },
   chip: {
     flexDirection: 'row',
@@ -63,7 +65,7 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.five,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.two + 2,
+    paddingHorizontal: Spacing.two + 4,
   },
   label: {
     fontSize: 13,

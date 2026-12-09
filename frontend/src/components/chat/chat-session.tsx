@@ -16,13 +16,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AssistantAvatar } from './assistant-avatar';
 import { ChatInput } from './chat-input';
 import { EmptyState } from './empty-state';
+import { ChevronDownIcon, PlusIcon } from './icons';
 import { MessageBubble } from './message-bubble';
 import { ToolActivity } from './tool-activity';
 import { TypingIndicator } from './typing-indicator';
 
-import { Spacing } from '@/constants/theme';
+import { ChatContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { AGENT_API_KEY, AGENT_API_URL, AGENT_DISPLAY_NAME, ASSISTANT_ID } from '@/lib/agent';
 
@@ -39,6 +41,7 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
   const insets = useSafeAreaInsets();
 
   const [input, setInput] = useState('');
+  const [showJump, setShowJump] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const inputRef = useRef<TextInputInstance>(null);
   const atBottom = useRef(true);
@@ -68,6 +71,7 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
 
     setInput('');
     atBottom.current = true;
+    setShowJump(false);
 
     try {
       await stream.submit({ messages: [new HumanMessage(text)] });
@@ -75,6 +79,15 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
       // Failures are surfaced through `stream.error`.
     }
   }, [input, stream]);
+
+  const retry = useCallback(() => {
+    const lastHuman = [...messages].reverse().find((message) => message.type === 'human');
+    if (!lastHuman || stream.isLoading) return;
+
+    atBottom.current = true;
+    setShowJump(false);
+    void stream.submit({ messages: [new HumanMessage(lastHuman.text)] }).catch(() => {});
+  }, [messages, stream]);
 
   const handleSuggestion = useCallback((text: string) => {
     setInput(text);
@@ -88,8 +101,9 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-    atBottom.current =
-      layoutMeasurement.height + contentOffset.y >= contentSize.height - 24;
+    const atEnd = layoutMeasurement.height + contentOffset.y >= contentSize.height - 24;
+    atBottom.current = atEnd;
+    setShowJump(!atEnd);
   }, []);
 
   const handleContentSizeChange = useCallback(() => {
@@ -98,14 +112,19 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
     }
   }, []);
 
-  const isStreamingResponse =
-    stream.isLoading && lastMessage?.type === 'ai' ? true : false;
+  const jumpToLatest = useCallback(() => {
+    atBottom.current = true;
+    setShowJump(false);
+    scrollRef.current?.scrollToEnd({ animated: true });
+  }, []);
+
+  const isStreamingResponse = stream.isLoading && lastMessage?.type === 'ai';
 
   const status = errorText
-    ? { label: 'Offline', color: '#E5484D' }
+    ? { label: 'Offline', color: theme.danger }
     : stream.isLoading
-      ? { label: 'Working', color: '#F5A623' }
-      : { label: 'Online', color: '#30A46C' };
+      ? { label: 'Working', color: theme.accent }
+      : { label: 'Online', color: theme.success };
 
   const isEmpty = messages.length === 0 && !stream.isLoading && !errorText;
 
@@ -118,17 +137,11 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
           styles.header,
           {
             borderBottomColor: theme.border,
-            paddingTop: Math.max(insets.top, Spacing.three),
+            paddingTop: Math.max(insets.top, Spacing.two),
           },
         ]}>
         <View style={styles.headerInner}>
-          <View
-            style={[
-              styles.headerIcon,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-            ]}>
-            <Text style={[styles.headerGlyph, { color: theme.accent }]}>✦</Text>
-          </View>
+          <AssistantAvatar size={36} variant="solid" />
 
           <View style={styles.headerText}>
             <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
@@ -153,6 +166,7 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
                 backgroundColor: pressed ? theme.backgroundElement : 'transparent',
               },
             ]}>
+            <PlusIcon size={15} color={theme.text} />
             <Text style={[styles.newChatLabel, { color: theme.text }]}>New chat</Text>
           </Pressable>
         </View>
@@ -162,38 +176,83 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
         {isEmpty ? (
           <EmptyState agentName={AGENT_DISPLAY_NAME} onSuggestion={handleSuggestion} />
         ) : (
-          <ScrollView
-            ref={scrollRef}
-            onScroll={handleScroll}
-            scrollEventThrottle={64}
-            onContentSizeChange={handleContentSizeChange}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.scrollContent}>
-            <View style={styles.column}>
-              {messages.map((message, index) => (
-                <MessageBubble
-                  key={message.id ?? `message-${index}`}
-                  role={message.type === 'human' ? 'user' : 'assistant'}
-                  text={message.text}
-                  streaming={isStreamingResponse && index === messages.length - 1}
-                />
-              ))}
+          <>
+            <ScrollView
+              ref={scrollRef}
+              onScroll={handleScroll}
+              scrollEventThrottle={64}
+              onContentSizeChange={handleContentSizeChange}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.scrollContent}>
+              <View style={styles.column}>
+                {messages.map((message, index) => (
+                  <MessageBubble
+                    key={message.id ?? `message-${index}`}
+                    role={message.type === 'human' ? 'user' : 'assistant'}
+                    text={message.text}
+                    streaming={isStreamingResponse && index === messages.length - 1}
+                  />
+                ))}
 
-              <ToolActivity calls={stream.toolCalls} />
+                <ToolActivity calls={stream.toolCalls} />
 
-              {showTyping ? <TypingIndicator /> : null}
+                {showTyping ? <TypingIndicator /> : null}
 
-              {errorText ? (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorTitle}>Couldn&apos;t reach the agent</Text>
-                  <Text style={styles.errorBody}>{errorText}</Text>
-                  <Text style={styles.errorHint}>
-                    Make sure `uv run mda dev` is running at {AGENT_API_URL}.
-                  </Text>
+                {errorText ? (
+                  <View
+                    style={[
+                      styles.errorBox,
+                      { backgroundColor: theme.dangerSoft, borderColor: theme.danger },
+                    ]}>
+                    <Text style={[styles.errorTitle, { color: theme.danger }]}>
+                      Couldn&apos;t reach the agent
+                    </Text>
+                    <Text style={[styles.errorBody, { color: theme.textSecondary }]}>
+                      {errorText}
+                    </Text>
+                    <Text style={[styles.errorHint, { color: theme.textTertiary }]}>
+                      Make sure the agent server is running at {AGENT_API_URL}.
+                    </Text>
+                    <Pressable
+                      onPress={retry}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry the last message"
+                      style={({ pressed }) => [
+                        styles.retryButton,
+                        {
+                          backgroundColor: pressed ? theme.backgroundSelected : theme.background,
+                          borderColor: theme.border,
+                        },
+                      ]}>
+                      <Text style={[styles.retryLabel, { color: theme.text }]}>Try again</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+            </ScrollView>
+
+            {showJump ? (
+              <View pointerEvents="box-none" style={styles.jumpLayer}>
+                <View pointerEvents="box-none" style={styles.jumpRow}>
+                  <Pressable
+                    onPress={jumpToLatest}
+                    accessibilityRole="button"
+                    accessibilityLabel="Scroll to latest message"
+                    style={({ pressed }) => [
+                      styles.jumpButton,
+                      {
+                        backgroundColor: theme.surfaceRaised,
+                        borderColor: theme.border,
+                        shadowColor: theme.shadow,
+                        opacity: pressed ? 0.8 : 1,
+                      },
+                    ]}>
+                    <ChevronDownIcon size={18} color={theme.text} />
+                  </Pressable>
                 </View>
-              ) : null}
-            </View>
-          </ScrollView>
+              </View>
+            ) : null}
+          </>
         )}
       </View>
 
@@ -222,23 +281,11 @@ const styles = StyleSheet.create({
   },
   headerInner: {
     width: '100%',
-    maxWidth: 760,
+    maxWidth: ChatContentWidth,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-  },
-  headerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerGlyph: {
-    fontSize: 18,
-    fontWeight: '700',
+    gap: Spacing.two + 4,
   },
   headerText: {
     flex: 1,
@@ -247,65 +294,104 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 16,
     fontWeight: '700',
+    letterSpacing: -0.2,
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
+    gap: Spacing.one + 2,
   },
   statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   statusLabel: {
     fontSize: 12,
     fontWeight: '500',
   },
   newChatButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one + 2,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Spacing.five,
-    paddingVertical: Spacing.one + 2,
-    paddingHorizontal: Spacing.three,
+    borderRadius: Radius.pill,
+    paddingVertical: Spacing.one + 3,
+    paddingHorizontal: Spacing.three - 4,
   },
   newChatLabel: {
     fontSize: 13,
     fontWeight: '600',
+    letterSpacing: -0.1,
   },
   body: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingVertical: Spacing.three,
+    paddingVertical: Spacing.four,
     paddingHorizontal: Spacing.three,
   },
   column: {
     width: '100%',
-    maxWidth: 760,
+    maxWidth: ChatContentWidth,
     alignSelf: 'center',
-    gap: Spacing.three,
+    gap: 20,
+  },
+  jumpLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: Spacing.three,
+    alignItems: 'center',
+  },
+  jumpRow: {
+    width: '100%',
+    maxWidth: ChatContentWidth,
+    paddingHorizontal: Spacing.three,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  jumpButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    elevation: 4,
   },
   errorBox: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(229, 72, 77, 0.5)',
-    backgroundColor: 'rgba(229, 72, 77, 0.08)',
-    borderRadius: Spacing.two,
+    borderRadius: Radius.md,
     padding: Spacing.three,
-    gap: Spacing.one,
+    gap: Spacing.one + 2,
+    alignItems: 'flex-start',
   },
   errorTitle: {
-    color: '#E5484D',
     fontSize: 14,
     fontWeight: '700',
   },
   errorBody: {
-    color: '#E5484D',
     fontSize: 13,
+    lineHeight: 19,
   },
   errorHint: {
-    color: '#E5484D',
     fontSize: 12,
-    opacity: 0.8,
+    lineHeight: 17,
+  },
+  retryButton: {
+    marginTop: Spacing.one + 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.pill,
+    paddingVertical: Spacing.one + 2,
+    paddingHorizontal: Spacing.three,
+  },
+  retryLabel: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });
