@@ -1,3 +1,4 @@
+import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import { View } from 'react-native';
 
 type IconProps = {
@@ -5,16 +6,41 @@ type IconProps = {
   color: string;
 };
 
-/**
- * Small, hand-drawn icon set for the chat surface. Everything is built from
- * plain views so it stays crisp, dependency-free, and identical on every
- * platform (no glyph or emoji stand-ins).
- */
+type SymbolSet = {
+  ios: SFSymbol;
+  android: AndroidSymbol;
+  web: AndroidSymbol;
+};
 
-/** A six-ray spark used as the assistant's mark. */
+const SYMBOLS = {
+  panel: { ios: 'sidebar.left', android: 'view_sidebar', web: 'view_sidebar' },
+  bell: { ios: 'bell', android: 'notifications', web: 'notifications' },
+  more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
+  share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
+  mic: { ios: 'mic', android: 'mic', web: 'mic' },
+  audio: { ios: 'waveform', android: 'graphic_eq', web: 'graphic_eq' },
+  plus: { ios: 'plus', android: 'add', web: 'add' },
+  chevronDown: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
+  arrowUp: { ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' },
+  stop: { ios: 'stop.fill', android: 'stop', web: 'stop' },
+  copy: { ios: 'doc.on.doc', android: 'content_copy', web: 'content_copy' },
+  volume: { ios: 'speaker.wave.2', android: 'volume_up', web: 'volume_up' },
+  thumbUp: { ios: 'hand.thumbsup', android: 'thumb_up', web: 'thumb_up' },
+  thumbDown: { ios: 'hand.thumbsdown', android: 'thumb_down', web: 'thumb_down' },
+  retry: { ios: 'arrow.clockwise', android: 'refresh', web: 'refresh' },
+  close: { ios: 'xmark', android: 'close', web: 'close' },
+  check: { ios: 'checkmark', android: 'check', web: 'check' },
+} satisfies Record<string, SymbolSet>;
+
+export type IconName = keyof typeof SYMBOLS;
+
+export function Icon({ name, size = 20, color }: IconProps & { name: IconName }) {
+  return <SymbolView name={SYMBOLS[name]} size={size} tintColor={color} />;
+}
+
+/** A six-line spark used as the assistant's mark. */
 export function SparkMark({ size = 16, color }: IconProps) {
-  const thickness = Math.max(2, Math.round(size * 0.16));
-  const length = Math.round(size * 0.92);
+  const thickness = Math.max(2, Math.round(size * 0.11));
 
   return (
     <View
@@ -24,146 +50,19 @@ export function SparkMark({ size = 16, color }: IconProps) {
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      {[0, 60, 120].map((angle) => (
+      {[0, 30, 60, 90, 120, 150].map((angle, index) => (
         <View
           key={angle}
           style={{
             position: 'absolute',
             width: thickness,
-            height: length,
+            height: Math.round(size * (index % 2 === 0 ? 0.98 : 0.68)),
             borderRadius: thickness,
             backgroundColor: color,
             transform: [{ rotate: `${angle}deg` }],
           }}
         />
       ))}
-    </View>
-  );
-}
-
-/** Up arrow used for the send action. */
-export function ArrowUpIcon({ size = 18, color }: IconProps) {
-  const stroke = Math.max(2, Math.round(size * 0.13));
-  const corner = Math.round(size * 0.5);
-
-  return (
-    <View style={{ width: size, height: size }}>
-      <View
-        style={{
-          position: 'absolute',
-          left: (size - corner) / 2,
-          top: (size - corner) / 2,
-          width: corner,
-          height: corner,
-          borderTopWidth: stroke,
-          borderLeftWidth: stroke,
-          borderColor: color,
-          borderTopLeftRadius: stroke,
-          transform: [{ rotate: '45deg' }],
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          left: (size - stroke) / 2,
-          top: Math.round(size * 0.46),
-          width: stroke,
-          height: Math.round(size * 0.42),
-          borderRadius: stroke,
-          backgroundColor: color,
-        }}
-      />
-    </View>
-  );
-}
-
-/** Square used for the stop action. */
-export function StopIcon({ size = 18, color }: IconProps) {
-  const side = Math.round(size * 0.4);
-
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: side,
-          height: side,
-          borderRadius: Math.max(2, Math.round(side * 0.28)),
-          backgroundColor: color,
-        }}
-      />
-    </View>
-  );
-}
-
-/** Plus used for starting a new chat. */
-export function PlusIcon({ size = 16, color }: IconProps) {
-  const stroke = Math.max(2, Math.round(size * 0.13));
-  const length = Math.round(size * 0.66);
-
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          position: 'absolute',
-          width: length,
-          height: stroke,
-          borderRadius: stroke,
-          backgroundColor: color,
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          width: stroke,
-          height: length,
-          borderRadius: stroke,
-          backgroundColor: color,
-        }}
-      />
-    </View>
-  );
-}
-
-/** Right chevron used to hint that a card is actionable. */
-export function ChevronRightIcon({ size = 16, color }: IconProps) {
-  const stroke = Math.max(2, Math.round(size * 0.14));
-  const corner = Math.round(size * 0.54);
-
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: corner,
-          height: corner,
-          borderTopWidth: stroke,
-          borderLeftWidth: stroke,
-          borderColor: color,
-          borderTopLeftRadius: stroke,
-          transform: [{ rotate: '135deg' }],
-        }}
-      />
-    </View>
-  );
-}
-
-/** Down chevron used for the jump-to-latest control. */
-export function ChevronDownIcon({ size = 16, color }: IconProps) {
-  const stroke = Math.max(2, Math.round(size * 0.14));
-  const corner = Math.round(size * 0.56);
-
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: corner,
-          height: corner,
-          borderTopWidth: stroke,
-          borderLeftWidth: stroke,
-          borderColor: color,
-          borderTopLeftRadius: stroke,
-          transform: [{ rotate: '225deg' }],
-        }}
-      />
     </View>
   );
 }

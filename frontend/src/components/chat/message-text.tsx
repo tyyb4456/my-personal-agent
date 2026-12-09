@@ -288,11 +288,13 @@ type MessageTextProps = {
   text: string;
   color: string;
   streaming?: boolean;
+  serif?: boolean;
 };
 
-export function MessageText({ text, color, streaming }: MessageTextProps) {
+export function MessageText({ text, color, streaming, serif }: MessageTextProps) {
   const theme = useTheme();
   const segments = parseSegments(text);
+  const bodyFont = serif ? styles.serif : null;
 
   return (
     <View style={styles.container}>
@@ -342,7 +344,7 @@ export function MessageText({ text, color, streaming }: MessageTextProps) {
                       key={key}
                       selectable
                       accessibilityRole="header"
-                      style={[headingStyle, { color }]}>
+                      style={[headingStyle, bodyFont, { color }]}>
                       {renderInline(block.text, theme, `${key}-h`, caret)}
                     </Text>
                   );
@@ -364,7 +366,7 @@ export function MessageText({ text, color, streaming }: MessageTextProps) {
                       ]}>
                       <Text
                         selectable
-                        style={[styles.quoteText, { color: theme.textSecondary }]}>
+                        style={[styles.quoteText, bodyFont, { color: theme.textSecondary }]}>
                         {renderInline(block.text, theme, `${key}-q`, caret)}
                       </Text>
                     </View>
@@ -379,7 +381,9 @@ export function MessageText({ text, color, streaming }: MessageTextProps) {
                             style={[styles.marker, { color: theme.textTertiary }]}>
                             {block.ordered ? `${itemIndex + 1}.` : '•'}
                           </Text>
-                          <Text selectable style={[styles.paragraph, styles.listText, { color }]}>
+                          <Text
+                            selectable
+                            style={[styles.paragraph, styles.listText, bodyFont, { color }]}>
                             {renderInline(
                               item,
                               theme,
@@ -393,7 +397,7 @@ export function MessageText({ text, color, streaming }: MessageTextProps) {
                   );
                 case 'paragraph':
                   return (
-                    <Text key={key} selectable style={[styles.paragraph, { color }]}>
+                    <Text key={key} selectable style={[styles.paragraph, bodyFont, { color }]}>
                       {renderInline(block.text, theme, `${key}-p`, caret)}
                     </Text>
                   );
@@ -414,6 +418,10 @@ const styles = StyleSheet.create({
   },
   blocks: {
     gap: Spacing.two + 4,
+  },
+  serif: {
+    fontFamily: Fonts.serif,
+    letterSpacing: -0.05,
   },
   paragraph: {
     fontSize: 16,

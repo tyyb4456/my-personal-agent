@@ -1,7 +1,5 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { AVATAR_GAP, AVATAR_SIZE } from './assistant-avatar';
-
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -56,7 +54,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
-    paddingLeft: AVATAR_SIZE + AVATAR_GAP,
+    paddingLeft: Spacing.one,
   },
   chip: {
     flexDirection: 'row',

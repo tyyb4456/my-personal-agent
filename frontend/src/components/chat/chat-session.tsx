@@ -6,6 +6,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   type ScrollViewInstance,
   StyleSheet,
   Text,
@@ -16,10 +17,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AssistantAvatar } from './assistant-avatar';
+import { ChatHeader } from './chat-header';
 import { ChatInput } from './chat-input';
 import { EmptyState } from './empty-state';
-import { ChevronDownIcon, PlusIcon } from './icons';
+import { Icon } from './icons';
 import { MessageBubble } from './message-bubble';
 import { ToolActivity } from './tool-activity';
 import { TypingIndicator } from './typing-indicator';
@@ -65,6 +66,11 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
       : String(stream.error)
     : null;
 
+  const firstHuman = messages.find((message) => message.type === 'human');
+  const conversationTitle = firstHuman
+    ? firstHuman.text.replace(/\s+/g, ' ').trim().slice(0, 48) || 'New chat'
+    : 'New chat';
+
   const send = useCallback(async () => {
     const text = input.trim();
     if (!text || stream.isLoading) return;
@@ -89,15 +95,36 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
     void stream.submit({ messages: [new HumanMessage(lastHuman.text)] }).catch(() => {});
   }, [messages, stream]);
 
-  const handleSuggestion = useCallback((text: string) => {
-    setInput(text);
-    inputRef.current?.focus();
-  }, []);
-
   const handleNewChat = useCallback(() => {
     void stream.stop().catch(() => {});
     onNewChat();
   }, [stream, onNewChat]);
+
+  const handleShare = useCallback(async () => {
+    const text = messages
+      .map((message) => `${message.type === 'human' ? 'You' : AGENT_DISPLAY_NAME}: ${message.text}`)
+      .join('\n\n');
+
+    try {
+      if (Platform.OS === 'web') {
+        const nav = globalThis.navigator as Navigator & {
+          share?: (data: { title?: string; text?: string }) => Promise<void>;
+          clipboard?: { writeText: (value: string) => Promise<void> };
+        };
+        if (nav?.share) {
+          await nav.share({ title: conversationTitle, text });
+          return;
+        }
+        if (nav?.clipboard) {
+          await nav.clipboard.writeText(text);
+        }
+        return;
+      }
+      await Share.share({ title: conversationTitle, message: text });
+    } catch {
+      // Sharing can be dismissed; nothing to do.
+    }
+  }, [messages, conversationTitle]);
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
@@ -119,64 +146,37 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
   }, []);
 
   const isStreamingResponse = stream.isLoading && lastMessage?.type === 'ai';
-
-  const status = errorText
-    ? { label: 'Offline', color: theme.danger }
-    : stream.isLoading
-      ? { label: 'Working', color: theme.accent }
-      : { label: 'Online', color: theme.success };
-
   const isEmpty = messages.length === 0 && !stream.isLoading && !errorText;
 
   return (
     <KeyboardAvoidingView
       style={[styles.root, { backgroundColor: theme.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View
-        style={[
-          styles.header,
-          {
-            borderBottomColor: theme.border,
-            paddingTop: Math.max(insets.top, Spacing.two),
-          },
-        ]}>
-        <View style={styles.headerInner}>
-          <AssistantAvatar size={36} variant="solid" />
+      <ChatHeader
+        variant={isEmpty ? 'landing' : 'conversation'}
+        title={conversationTitle}
+        onNewChat={handleNewChat}
+        onShare={isEmpty ? undefined : handleShare}
+      />
 
-          <View style={styles.headerText}>
-            <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-              {AGENT_DISPLAY_NAME}
-            </Text>
-            <View style={styles.statusRow}>
-              <View style={[styles.statusDot, { backgroundColor: status.color }]} />
-              <Text style={[styles.statusLabel, { color: theme.textSecondary }]}>
-                {status.label}
-              </Text>
-            </View>
-          </View>
-
-          <Pressable
-            onPress={handleNewChat}
-            accessibilityRole="button"
-            accessibilityLabel="Start a new chat"
-            style={({ pressed }) => [
-              styles.newChatButton,
-              {
-                borderColor: theme.border,
-                backgroundColor: pressed ? theme.backgroundElement : 'transparent',
-              },
-            ]}>
-            <PlusIcon size={15} color={theme.text} />
-            <Text style={[styles.newChatLabel, { color: theme.text }]}>New chat</Text>
-          </Pressable>
+      {isEmpty ? (
+        <View style={[styles.landingBody, { paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
+          <EmptyState>
+            <ChatInput
+              variant="landing"
+              value={input}
+              onChangeText={setInput}
+              onSend={send}
+              onStop={() => void stream.stop().catch(() => {})}
+              isStreaming={stream.isLoading}
+              inputRef={inputRef}
+              onNewChat={handleNewChat}
+            />
+          </EmptyState>
         </View>
-      </View>
-
-      <View style={styles.body}>
-        {isEmpty ? (
-          <EmptyState agentName={AGENT_DISPLAY_NAME} onSuggestion={handleSuggestion} />
-        ) : (
-          <>
+      ) : (
+        <>
+          <View style={styles.body}>
             <ScrollView
               ref={scrollRef}
               onScroll={handleScroll}
@@ -185,14 +185,20 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.scrollContent}>
               <View style={styles.column}>
-                {messages.map((message, index) => (
-                  <MessageBubble
-                    key={message.id ?? `message-${index}`}
-                    role={message.type === 'human' ? 'user' : 'assistant'}
-                    text={message.text}
-                    streaming={isStreamingResponse && index === messages.length - 1}
-                  />
-                ))}
+                {messages.map((message, index) => {
+                  const isLast = index === messages.length - 1;
+                  return (
+                    <MessageBubble
+                      key={message.id ?? `message-${index}`}
+                      role={message.type === 'human' ? 'user' : 'assistant'}
+                      text={message.text}
+                      streaming={isStreamingResponse && isLast}
+                      onRetry={
+                        isLast && message.type === 'ai' && !isStreamingResponse ? retry : undefined
+                      }
+                    />
+                  );
+                })}
 
                 <ToolActivity calls={stream.toolCalls} />
 
@@ -247,25 +253,27 @@ export function ChatSession({ onNewChat }: ChatSessionProps) {
                         opacity: pressed ? 0.8 : 1,
                       },
                     ]}>
-                    <ChevronDownIcon size={18} color={theme.text} />
+                    <Icon name="chevronDown" size={18} color={theme.text} />
                   </Pressable>
                 </View>
               </View>
             ) : null}
-          </>
-        )}
-      </View>
+          </View>
 
-      <View style={{ paddingBottom: Math.max(insets.bottom, Spacing.two) }}>
-        <ChatInput
-          value={input}
-          onChangeText={setInput}
-          onSend={send}
-          onStop={() => void stream.stop().catch(() => {})}
-          isStreaming={stream.isLoading}
-          inputRef={inputRef}
-        />
-      </View>
+          <View style={{ paddingBottom: Math.max(insets.bottom, Spacing.two) }}>
+            <ChatInput
+              variant="conversation"
+              value={input}
+              onChangeText={setInput}
+              onSend={send}
+              onStop={() => void stream.stop().catch(() => {})}
+              isStreaming={stream.isLoading}
+              inputRef={inputRef}
+              onNewChat={handleNewChat}
+            />
+          </View>
+        </>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -274,69 +282,23 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  header: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: Spacing.two,
-    paddingHorizontal: Spacing.three,
-  },
-  headerInner: {
-    width: '100%',
-    maxWidth: ChatContentWidth,
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two + 4,
-  },
-  headerText: {
+  landingBody: {
     flex: 1,
-    gap: 1,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one + 2,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  statusLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  newChatButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one + 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.pill,
-    paddingVertical: Spacing.one + 3,
-    paddingHorizontal: Spacing.three - 4,
-  },
-  newChatLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: -0.1,
   },
   body: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingVertical: Spacing.four,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.four,
     paddingHorizontal: Spacing.three,
   },
   column: {
     width: '100%',
     maxWidth: ChatContentWidth,
     alignSelf: 'center',
-    gap: 20,
+    gap: Spacing.four,
   },
   jumpLayer: {
     position: 'absolute',

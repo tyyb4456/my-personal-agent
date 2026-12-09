@@ -18,6 +18,14 @@ export const ASSISTANT_ID =
 export const AGENT_DISPLAY_NAME =
   process.env.EXPO_PUBLIC_AGENT_NAME?.trim() || 'Personal Assistant';
 
+/** Model name shown in the composer, e.g. "Sonnet 5.5". */
+export const AGENT_MODEL_LABEL =
+  process.env.EXPO_PUBLIC_AGENT_MODEL?.trim() || 'Sonnet 5.5';
+
+/** Reasoning effort shown beside the model name. */
+export const AGENT_EFFORT_LABEL =
+  process.env.EXPO_PUBLIC_AGENT_EFFORT?.trim() || 'Extra';
+
 /**
  * Optional LangSmith API key. Only needed when the deployment requires auth
  * and the request is made from a trusted (server-side) context. `mda dev`

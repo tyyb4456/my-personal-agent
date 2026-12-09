@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { AssistantAvatar, AVATAR_GAP } from './assistant-avatar';
-
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -11,11 +9,8 @@ export function TypingIndicator() {
 
   return (
     <View style={styles.row}>
-      <AssistantAvatar />
-      <View style={styles.content}>
-        <Dots color={theme.accent} />
-        <Text style={[styles.label, { color: theme.textSecondary }]}>Thinking…</Text>
-      </View>
+      <Dots color={theme.accent} />
+      <Text style={[styles.label, { color: theme.textSecondary }]}>Thinking…</Text>
     </View>
   );
 }
@@ -70,14 +65,10 @@ function Dots({ color }: { color: string }) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: AVATAR_GAP,
-  },
-  content: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two + 2,
-    paddingTop: 5,
+    paddingLeft: Spacing.one,
+    paddingVertical: Spacing.one,
   },
   dots: {
     flexDirection: 'row',
